@@ -23,7 +23,7 @@ app = FastAPI()
 # =========================================================
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # replace with frontend domain later
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -32,28 +32,26 @@ app.add_middleware(
 # =========================================================
 # MongoDB Configuration
 # =========================================================
-MONGO_URI = os.getenv("MONGO_URI")
+MONGO_URI = "mongodb+srv://sanyamjain:SanyamJain@mindora.pex3gad.mongodb.net/?appName=mindora"
 client = MongoClient(MONGO_URI)
 db = client["mindora"]
 chat_collection = db["chats"]
 
 # =========================================================
-# Knowledge Base (SAFE, NON‑MEDICAL)
+# Knowledge Base (SAFE)
 # =========================================================
 KB = {
     "welcome": (
         "Hi, I’m the Mindora Assistant 🙂\n\n"
-        "I can help you understand how to use Mindora, "
-        "guide you through features, and suggest simple self‑help options.\n\n"
+        "I can help you understand how to use Mindora, guide you through features, "
+        "and suggest simple self‑help options.\n\n"
         "⚠️ Mindora provides self‑help support only and is not for medical or emergency use."
     ),
-
     "what_is_mindora": (
         "Mindora is a self‑help and emotional wellness platform.\n\n"
         "You can track your mood, try calming exercises, write private journals, "
         "and learn simple ways to manage everyday stress."
     ),
-
     "how_to_use": (
         "You can start by:\n"
         "• Checking in with your mood\n"
@@ -61,51 +59,78 @@ KB = {
         "• Writing in your private journal\n\n"
         "All features are available from the dashboard."
     ),
-
     "features": (
         "Mindora offers:\n"
         "• Mood & stress tracking\n"
         "• Short calming exercises\n"
         "• Private journaling\n"
-        "• Simple learning resources\n\n"
-        "You can explore these anytime from the dashboard."
+        "• Simple learning resources"
     ),
-
     "stress_help": (
         "Thanks for sharing.\n\n"
         "If you’re feeling stressed right now, you may try:\n"
         "• A short breathing exercise\n"
         "• A grounding activity\n"
-        "• A mood check‑in\n\n"
-        "You can choose what feels right for you."
+        "• A mood check‑in"
     ),
-
     "medical_disclaimer": (
-        "Mindora does not provide medical advice, diagnosis, or therapy.\n\n"
-        "For medical concerns, please consult a qualified professional."
+        "Mindora does not provide medical advice, diagnosis, or therapy."
     ),
-
     "safety": (
         "If you are feeling unsafe or overwhelmed, please visit the Help & Safety section.\n\n"
         "Mindora is not designed for emergencies."
     ),
-
     "thanks": (
         "You’re welcome 🙂\n\n"
         "I’m here if you need help understanding Mindora."
     ),
-
     "fallback": (
         "I can help you understand how to use Mindora or guide you to features.\n\n"
-        "You can ask things like:\n"
+        "Try asking:\n"
         "• How to use Mindora\n"
         "• What features are available\n"
         "• What to do when feeling stressed"
     ),
+    "start": (
+        "You can start slowly.\n\n"
+        "Most users begin with a simple mood check‑in or a short calming exercise.\n"
+        "You can choose whatever feels easiest right now."
+    ),
+
+    "privacy": (
+        "Your information is private.\n\n"
+        "Your journal entries and activity are not shared with other users.\n"
+        "Mindora is designed to respect user privacy."
+    ),
+
+    "journal": (
+        "The journal is a private space for you.\n\n"
+        "You can write freely, edit entries, or delete them later.\n"
+        "No one else can read your journal."
+    ),
+
+    "exercise_info": (
+        "Mindora offers short calming exercises.\n\n"
+        "They usually take 2–7 minutes and focus on breathing, grounding, and focus.\n"
+        "You can use them anytime."
+    ),
+
+    "frequency": (
+        "There is no fixed rule.\n\n"
+        "Some users check in daily, others a few times a week.\n"
+        "You can use Mindora at your own pace."
+    ),
+
+    "emotional_support": (
+        "Thank you for sharing.\n\n"
+        "You don’t have to fix anything right now.\n"
+        "If it helps, you can try a small step like a calming exercise or journaling."
+    ),
+
 }
 
 # =========================================================
-# Utility Functions
+# Intent Detection
 # =========================================================
 def detect_intent(msg: str) -> str:
     msg = msg.lower()
@@ -116,34 +141,79 @@ def detect_intent(msg: str) -> str:
     if any(w in msg for w in ["thank", "thanks"]):
         return "thanks"
 
+    if any(w in msg for w in ["start", "where do i begin", "first step"]):
+        return "start"
+
+    if any(w in msg for w in ["privacy", "data", "secure", "confidential"]):
+        return "privacy"
+
+    if any(w in msg for w in ["journal", "diary", "write"]):
+        return "journal"
+
+    if any(w in msg for w in ["exercise", "breathing", "calming"]):
+        return "exercise_info"
+
+    if any(w in msg for w in ["how often", "daily", "frequency"]):
+        return "frequency"
+
+    if any(w in msg for w in ["low", "overwhelmed", "tired", "mentally tired"]):
+        return "emotional_support"
+
     if any(w in msg for w in ["diagnose", "treatment", "medicine", "therapy"]):
         return "medical"
 
     if any(w in msg for w in ["unsafe", "suicidal", "harm", "panic"]):
         return "safety"
 
-    if any(w in msg for w in ["stress", "stressed", "anxious", "overthinking", "pressure"]):
+    if any(w in msg for w in ["stress", "stressed", "anxious", "overthinking"]):
         return "stress"
 
-    if any(w in msg for w in ["how to use", "how do i use", "how does this work"]):
+    if "how to use" in msg:
         return "how_to_use"
 
-    if any(w in msg for w in ["features", "what can i do", "options"]):
+    if "feature" in msg:
         return "features"
 
-    if any(w in msg for w in ["mindora", "about"]):
+    if "mindora" in msg or "about" in msg:
         return "about"
 
     return "fallback"
 
+# =========================================================
+# SAVE CHAT (APPEND MODE – IMPORTANT)
+# =========================================================
+def append_chat(session_id: str, user_msg: str, bot_msg: str):
+    now = datetime.utcnow()
 
-def save_chat(session_id: str, user_message: str, bot_reply: str):
-    chat_collection.insert_one({
-        "session_id": session_id,
-        "user_message": user_message,
-        "bot_reply": bot_reply,
-        "timestamp": datetime.utcnow()
-    })
+    chat_collection.find_one_and_update(
+        {"session_id": session_id},
+        {
+            "$setOnInsert": {
+                "session_id": session_id,
+                "created_at": now,
+            },
+            "$set": {
+                "last_updated": now
+            },
+            "$push": {
+                "messages": {
+                    "$each": [
+                        {
+                            "role": "user",
+                            "content": user_msg,
+                            "timestamp": now
+                        },
+                        {
+                            "role": "bot",
+                            "content": bot_msg,
+                            "timestamp": now
+                        }
+                    ]
+                }
+            }
+        },
+        upsert=True
+    )
 
 # =========================================================
 # Routes
@@ -163,6 +233,7 @@ def chat_init():
 @app.post("/chat")
 def chat(req: ChatRequest):
     session_id = req.session_id or "anonymous"
+
     intent = detect_intent(req.message)
 
     if intent == "greeting":
@@ -181,8 +252,22 @@ def chat(req: ChatRequest):
         reply = KB["safety"]
     elif intent == "thanks":
         reply = KB["thanks"]
+    elif intent == "start":
+        reply = KB["start"]
+    elif intent == "privacy":
+        reply = KB["privacy"]
+    elif intent == "journal":
+        reply = KB["journal"]
+    elif intent == "exercise_info":
+        reply = KB["exercise_info"]
+    elif intent == "frequency":
+        reply = KB["frequency"]
+    elif intent == "emotional_support":
+        reply = KB["emotional_support"]
+
     else:
         reply = KB["fallback"]
 
-    save_chat(session_id, req.message, reply)
+    append_chat(session_id, req.message, reply)
+
     return {"reply": reply}
