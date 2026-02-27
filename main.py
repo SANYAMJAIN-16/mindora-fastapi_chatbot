@@ -32,7 +32,7 @@ app.add_middleware(
 # =========================================================
 # MongoDB Configuration
 # =========================================================
-
+MONGO_URI = os.getenv("MONGO_URI")
 client = MongoClient(MONGO_URI)
 db = client["mindora"]
 chat_collection = db["chats"]
