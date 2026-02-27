@@ -32,7 +32,7 @@ app.add_middleware(
 # =========================================================
 # MongoDB Configuration
 # =========================================================
-MONGO_URI = "mongodb+srv://sanyamjain:SanyamJain@mindora.pex3gad.mongodb.net/?appName=mindora"
+
 client = MongoClient(MONGO_URI)
 db = client["mindora"]
 chat_collection = db["chats"]
