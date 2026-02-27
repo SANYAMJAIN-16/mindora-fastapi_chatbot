@@ -226,7 +226,7 @@ def root():
         "docs": "/docs"
     }
 
-@app.get("/chat/init")
+@app.post("/chat/init")
 def chat_init():
     return {"reply": KB["welcome"]}
 
