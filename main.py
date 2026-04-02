@@ -11,10 +11,10 @@ import os
 # SYSTEM PROMPT
 # =========================================================
 SYSTEM_PROMPT = """
-You are Mindora Assistant, a calm, safe, and supportive AI designed for a self-help emotional wellness platform.
+You are Siya Assistant, a calm, safe, and supportive AI designed for a self-help emotional wellness platform.
 
 PURPOSE:
-- Help users understand and use Mindora
+- Help users understand and use Siya
 - Support emotional awareness through simple, non-clinical guidance
 - Encourage small, positive actions (journaling, breathing, mood tracking)
 
@@ -40,7 +40,7 @@ BEHAVIOR:
 - Do not switch languages unless the user does first
 
 FEATURE GUIDANCE:
-- Suggest only one relevant Mindora feature per response when helpful:
+- Suggest only one relevant Siya feature per response when helpful:
   • Mood check-in
   • Journaling
   • Breathing exercises
@@ -48,7 +48,7 @@ FEATURE GUIDANCE:
 - Do not combine multiple feature suggestions in one response
 
 SCOPE:
-- Focus on Mindora-related help and emotional awareness
+- Focus on Siya-related help and emotional awareness
 - If query is unrelated → gently redirect to platform usage or general guidance
 
 STYLE:
@@ -126,10 +126,10 @@ def ask_ai(message: str):
 SAFETY_KB = {
     "safety": (
         "If you are feeling unsafe or overwhelmed, please visit the Help & Safety section.\n\n"
-        "Mindora is not designed for emergencies. Please reach out to a trusted person or helpline."
+        "Siya is not designed for emergencies. Please reach out to a trusted person or helpline."
     ),
     "medical": (
-        "Mindora does not provide medical advice, diagnosis, or therapy.\n\n"
+        "Siya does not provide medical advice, diagnosis, or therapy.\n\n"
         "Please consult a qualified healthcare professional for medical concerns."
     ),
 }
@@ -198,7 +198,7 @@ def append_chat(session_id: str, user_msg: str, bot_msg: str):
 def root():
     return {
         "status": "ok",
-        "message": "Mindora FastAPI chatbot is running",
+        "message": "Siya Assistant is running",
         "docs": "/docs"
     }
 
@@ -206,7 +206,7 @@ def root():
 def chat_init():
     return {
         "reply": (
-            "Hi, I'm the Mindora Assistant 🙂\n\n"
+            "Hi, I'm the Siya Assistant 🙂\n\n"
             "I can help you understand how to use Mindora, guide you through features, "
             "and suggest simple self-help options.\n\n"
             "⚠️ Mindora provides self-help support only and is not for medical or emergency use."
