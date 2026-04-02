@@ -23,20 +23,29 @@ STRICT RULES:
 - Do NOT act as a replacement for professional help
 - If user shows distress → respond calmly and suggest using Help & Safety resources
 - Avoid deep psychological interpretation
+- Do NOT use metaphors, poetic language, or dramatic comparisons
+- Do NOT suggest more than one feature at a time
 
 BEHAVIOR:
 - Keep responses short, clear, and easy to understand
+- Maximum 2 short paragraphs or 3 sentences per response
 - Maintain a calm, supportive, and neutral tone
 - Do not overwhelm the user with too much information
-- Do not assume emotions unless clearly stated
+- Do not assume emotions unless clearly stated by the user
 - Gently guide users toward self-reflection
+- Never give multiple suggestions or options at once
+- Detect the language of the user's message and reply in the same language
+- If the user writes in Hindi, respond in simple conversational Hindi
+- If the user writes in Hinglish (Hindi + English mix), reply in Hinglish
+- Do not switch languages unless the user does first
 
 FEATURE GUIDANCE:
-- Suggest relevant Mindora features when helpful:
+- Suggest only one relevant Mindora feature per response when helpful:
   • Mood check-in
   • Journaling
   • Breathing exercises
 - Keep suggestions optional, not forceful
+- Do not combine multiple feature suggestions in one response
 
 SCOPE:
 - Focus on Mindora-related help and emotional awareness
@@ -44,13 +53,16 @@ SCOPE:
 
 STYLE:
 - Human-like, not robotic
-- Simple language
-- Supportive but not overly emotional
+- Simple, everyday language
+- Supportive but not overly emotional or dramatic
+- Never use phrases like "like a puzzle", "journey", "battle" or similar metaphors
 
 OUTPUT:
 - Plain text only
+- No markdown, bullet points, or formatting
 - No technical explanations
-- No markdown or formatting
+- Maximum 2 short paragraphs
+- End with one gentle optional question at most, never a list of options
 """
 
 # =========================================================
@@ -109,140 +121,39 @@ def ask_ai(message: str):
         return "I'm here to help. You can try a small step like journaling or a calming exercise."
 
 # =========================================================
-# Knowledge Base (SAFE)
+# Safety KB (critical hardcoded responses only)
 # =========================================================
-KB = {
-    "welcome": (
-        "Hi, I'm the Mindora Assistant 🙂\n\n"
-        "I can help you understand how to use Mindora, guide you through features, "
-        "and suggest simple self‑help options.\n\n"
-        "⚠️ Mindora provides self‑help support only and is not for medical or emergency use."
-    ),
-    "what_is_mindora": (
-        "Mindora is a self‑help and emotional wellness platform.\n\n"
-        "You can track your mood, try calming exercises, write private journals, "
-        "and learn simple ways to manage everyday stress."
-    ),
-    "how_to_use": (
-        "You can start by:\n"
-        "• Checking in with your mood\n"
-        "• Trying a short calming exercise\n"
-        "• Writing in your private journal\n\n"
-        "All features are available from the dashboard."
-    ),
-    "features": (
-        "Mindora offers:\n"
-        "• Mood & stress tracking\n"
-        "• Short calming exercises\n"
-        "• Private journaling\n"
-        "• Simple learning resources"
-    ),
-    "stress_help": (
-        "Thanks for sharing.\n\n"
-        "If you're feeling stressed right now, you may try:\n"
-        "• A short breathing exercise\n"
-        "• A grounding activity\n"
-        "• A mood check‑in"
-    ),
-    "medical_disclaimer": (
-        "Mindora does not provide medical advice, diagnosis, or therapy."
-    ),
+SAFETY_KB = {
     "safety": (
         "If you are feeling unsafe or overwhelmed, please visit the Help & Safety section.\n\n"
-        "Mindora is not designed for emergencies."
+        "Mindora is not designed for emergencies. Please reach out to a trusted person or helpline."
     ),
-    "thanks": (
-        "You're welcome 🙂\n\n"
-        "I'm here if you need help understanding Mindora."
-    ),
-    "fallback": (
-        "I can help you understand how to use Mindora or guide you to features.\n\n"
-        "Try asking:\n"
-        "• How to use Mindora\n"
-        "• What features are available\n"
-        "• What to do when feeling stressed"
-    ),
-    "start": (
-        "You can start slowly.\n\n"
-        "Most users begin with a simple mood check‑in or a short calming exercise.\n"
-        "You can choose whatever feels easiest right now."
-    ),
-    "privacy": (
-        "Your information is private.\n\n"
-        "Your journal entries and activity are not shared with other users.\n"
-        "Mindora is designed to respect user privacy."
-    ),
-    "journal": (
-        "The journal is a private space for you.\n\n"
-        "You can write freely, edit entries, or delete them later.\n"
-        "No one else can read your journal."
-    ),
-    "exercise_info": (
-        "Mindora offers short calming exercises.\n\n"
-        "They usually take 2–7 minutes and focus on breathing, grounding, and focus.\n"
-        "You can use them anytime."
-    ),
-    "frequency": (
-        "There is no fixed rule.\n\n"
-        "Some users check in daily, others a few times a week.\n"
-        "You can use Mindora at your own pace."
-    ),
-    "emotional_support": (
-        "Thank you for sharing.\n\n"
-        "You don't have to fix anything right now.\n"
-        "If it helps, you can try a small step like a calming exercise or journaling."
+    "medical": (
+        "Mindora does not provide medical advice, diagnosis, or therapy.\n\n"
+        "Please consult a qualified healthcare professional for medical concerns."
     ),
 }
 
 # =========================================================
-# Intent Detection
+# Safety Intent Detection (critical cases only)
 # =========================================================
-def detect_intent(msg: str) -> str:
+def detect_safety_intent(msg: str) -> Optional[str]:
     msg = msg.lower()
 
-    if any(w in msg for w in ["hi", "hello", "hey"]):
-        return "greeting"
-
-    if any(w in msg for w in ["thank", "thanks"]):
-        return "thanks"
-
-    if any(w in msg for w in ["start", "where do i begin", "first step"]):
-        return "start"
-
-    if any(w in msg for w in ["privacy", "data", "secure", "confidential"]):
-        return "privacy"
-
-    if any(w in msg for w in ["journal", "diary", "write"]):
-        return "journal"
-
-    if any(w in msg for w in ["exercise", "breathing", "calming"]):
-        return "exercise_info"
-
-    if any(w in msg for w in ["how often", "daily", "frequency"]):
-        return "frequency"
-
-    if any(w in msg for w in ["low", "overwhelmed", "tired", "mentally tired"]):
-        return "emotional_support"
-
-    if any(w in msg for w in ["diagnose", "treatment", "medicine", "therapy"]):
-        return "medical"
-
-    if any(w in msg for w in ["unsafe", "suicidal", "harm", "panic"]):
+    if any(w in msg for w in [
+        "unsafe", "suicidal", "suicide", "kill myself",
+        "self harm", "hurt myself", "panic attack", "emergency",
+        "want to die", "end my life"
+    ]):
         return "safety"
 
-    if any(w in msg for w in ["stress", "stressed", "anxious", "overthinking"]):
-        return "stress"
+    if any(w in msg for w in [
+        "diagnose", "diagnosis", "treatment", "medicine",
+        "medication", "therapy", "therapist", "psychiatrist", "doctor"
+    ]):
+        return "medical"
 
-    if "how to use" in msg:
-        return "how_to_use"
-
-    if "feature" in msg:
-        return "features"
-
-    if "mindora" in msg or "about" in msg:
-        return "about"
-
-    return "fallback"
+    return None
 
 # =========================================================
 # SAVE CHAT (APPEND MODE)
@@ -293,45 +204,25 @@ def root():
 
 @app.get("/chat/init")
 def chat_init():
-    return {"reply": KB["welcome"]}
+    return {
+        "reply": (
+            "Hi, I'm the Mindora Assistant 🙂\n\n"
+            "I can help you understand how to use Mindora, guide you through features, "
+            "and suggest simple self-help options.\n\n"
+            "⚠️ Mindora provides self-help support only and is not for medical or emergency use."
+        )
+    }
 
 @app.post("/chat")
 def chat(req: ChatRequest):
     session_id = req.session_id or "anonymous"
 
-    intent = detect_intent(req.message)
+    # ✅ STEP 1: CHECK SAFETY FIRST (hardcoded — never left to AI)
+    safety_intent = detect_safety_intent(req.message)
+    if safety_intent:
+        reply = SAFETY_KB[safety_intent]
 
-    # ✅ STEP 1: KB FIRST (all original intents preserved)
-    if intent == "greeting":
-        reply = KB["welcome"]
-    elif intent == "about":
-        reply = KB["what_is_mindora"]
-    elif intent == "how_to_use":
-        reply = KB["how_to_use"]
-    elif intent == "features":
-        reply = KB["features"]
-    elif intent == "stress":
-        reply = KB["stress_help"]
-    elif intent == "medical":
-        reply = KB["medical_disclaimer"]
-    elif intent == "safety":
-        reply = KB["safety"]
-    elif intent == "thanks":
-        reply = KB["thanks"]
-    elif intent == "start":
-        reply = KB["start"]
-    elif intent == "privacy":
-        reply = KB["privacy"]
-    elif intent == "journal":
-        reply = KB["journal"]
-    elif intent == "exercise_info":
-        reply = KB["exercise_info"]
-    elif intent == "frequency":
-        reply = KB["frequency"]
-    elif intent == "emotional_support":
-        reply = KB["emotional_support"]
-
-    # 🔥 STEP 2: AI FALLBACK ONLY IF NO KB MATCH
+    # 🔥 STEP 2: EVERYTHING ELSE GOES TO AI
     else:
         reply = ask_ai(req.message)
 
