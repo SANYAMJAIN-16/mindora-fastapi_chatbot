@@ -8,7 +8,7 @@ from groq import Groq
 import os
 
 # =========================================================
-# SYSTEM PROMPT
+# SYSTEM PROMPT (added from v2)
 # =========================================================
 SYSTEM_PROMPT = """
 You are Mindora Assistant, a calm, safe, and supportive AI designed for a self-help emotional wellness platform.
@@ -28,10 +28,13 @@ class ChatRequest(BaseModel):
     session_id: Optional[str] = None
 
 # =========================================================
-# App Init
+# App Initialization
 # =========================================================
 app = FastAPI()
 
+# =========================================================
+# CORS CONFIGURATION
+# =========================================================
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -41,14 +44,15 @@ app.add_middleware(
 )
 
 # =========================================================
-# MongoDB
+# MongoDB Configuration
 # =========================================================
-client = MongoClient(os.getenv("MONGO_URI"))
+MONGO_URI = os.getenv("MONGO_URI")
+client = MongoClient(MONGO_URI)
 db = client["mindora"]
 chat_collection = db["chats"]
 
 # =========================================================
-# GROQ
+# GROQ Configuration (added from v2)
 # =========================================================
 groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
@@ -72,11 +76,11 @@ def ask_ai(message: str):
         return "I'm here to help. You can try a small step like journaling or a calming exercise."
 
 # =========================================================
-# YOUR EXISTING KB (UNCHANGED)
+# Knowledge Base (SAFE)
 # =========================================================
 KB = {
     "welcome": (
-        "Hi, I’m the Mindora Assistant 🙂\n\n"
+        "Hi, I'm the Mindora Assistant 🙂\n\n"
         "I can help you understand how to use Mindora, guide you through features, "
         "and suggest simple self‑help options.\n\n"
         "⚠️ Mindora provides self‑help support only and is not for medical or emergency use."
@@ -102,7 +106,7 @@ KB = {
     ),
     "stress_help": (
         "Thanks for sharing.\n\n"
-        "If you’re feeling stressed right now, you may try:\n"
+        "If you're feeling stressed right now, you may try:\n"
         "• A short breathing exercise\n"
         "• A grounding activity\n"
         "• A mood check‑in"
@@ -115,8 +119,8 @@ KB = {
         "Mindora is not designed for emergencies."
     ),
     "thanks": (
-        "You’re welcome 🙂\n\n"
-        "I’m here if you need help understanding Mindora."
+        "You're welcome 🙂\n\n"
+        "I'm here if you need help understanding Mindora."
     ),
     "fallback": (
         "I can help you understand how to use Mindora or guide you to features.\n\n"
@@ -130,40 +134,35 @@ KB = {
         "Most users begin with a simple mood check‑in or a short calming exercise.\n"
         "You can choose whatever feels easiest right now."
     ),
-
     "privacy": (
         "Your information is private.\n\n"
         "Your journal entries and activity are not shared with other users.\n"
         "Mindora is designed to respect user privacy."
     ),
-
     "journal": (
         "The journal is a private space for you.\n\n"
         "You can write freely, edit entries, or delete them later.\n"
         "No one else can read your journal."
     ),
-
     "exercise_info": (
         "Mindora offers short calming exercises.\n\n"
         "They usually take 2–7 minutes and focus on breathing, grounding, and focus.\n"
         "You can use them anytime."
     ),
-
     "frequency": (
         "There is no fixed rule.\n\n"
         "Some users check in daily, others a few times a week.\n"
         "You can use Mindora at your own pace."
     ),
-
     "emotional_support": (
         "Thank you for sharing.\n\n"
-        "You don’t have to fix anything right now.\n"
+        "You don't have to fix anything right now.\n"
         "If it helps, you can try a small step like a calming exercise or journaling."
     ),
-
 }
+
 # =========================================================
-# INTENT DETECTION (UNCHANGED)
+# Intent Detection
 # =========================================================
 def detect_intent(msg: str) -> str:
     msg = msg.lower()
@@ -177,22 +176,43 @@ def detect_intent(msg: str) -> str:
     if any(w in msg for w in ["start", "where do i begin", "first step"]):
         return "start"
 
-    if any(w in msg for w in ["privacy", "data", "secure"]):
+    if any(w in msg for w in ["privacy", "data", "secure", "confidential"]):
         return "privacy"
 
-    if any(w in msg for w in ["journal", "diary"]):
+    if any(w in msg for w in ["journal", "diary", "write"]):
         return "journal"
 
-    if any(w in msg for w in ["exercise", "breathing"]):
+    if any(w in msg for w in ["exercise", "breathing", "calming"]):
         return "exercise_info"
 
-    if any(w in msg for w in ["stress", "anxious"]):
+    if any(w in msg for w in ["how often", "daily", "frequency"]):
+        return "frequency"
+
+    if any(w in msg for w in ["low", "overwhelmed", "tired", "mentally tired"]):
+        return "emotional_support"
+
+    if any(w in msg for w in ["diagnose", "treatment", "medicine", "therapy"]):
+        return "medical"
+
+    if any(w in msg for w in ["unsafe", "suicidal", "harm", "panic"]):
+        return "safety"
+
+    if any(w in msg for w in ["stress", "stressed", "anxious", "overthinking"]):
         return "stress"
+
+    if "how to use" in msg:
+        return "how_to_use"
+
+    if "feature" in msg:
+        return "features"
+
+    if "mindora" in msg or "about" in msg:
+        return "about"
 
     return "fallback"
 
 # =========================================================
-# SAVE CHAT
+# SAVE CHAT (APPEND MODE – IMPORTANT)
 # =========================================================
 def append_chat(session_id: str, user_msg: str, bot_msg: str):
     now = datetime.utcnow()
@@ -200,13 +220,26 @@ def append_chat(session_id: str, user_msg: str, bot_msg: str):
     chat_collection.find_one_and_update(
         {"session_id": session_id},
         {
-            "$setOnInsert": {"session_id": session_id, "created_at": now},
-            "$set": {"last_updated": now},
+            "$setOnInsert": {
+                "session_id": session_id,
+                "created_at": now,
+            },
+            "$set": {
+                "last_updated": now
+            },
             "$push": {
                 "messages": {
                     "$each": [
-                        {"role": "user", "content": user_msg, "timestamp": now},
-                        {"role": "bot", "content": bot_msg, "timestamp": now}
+                        {
+                            "role": "user",
+                            "content": user_msg,
+                            "timestamp": now
+                        },
+                        {
+                            "role": "bot",
+                            "content": bot_msg,
+                            "timestamp": now
+                        }
                     ]
                 }
             }
@@ -215,26 +248,57 @@ def append_chat(session_id: str, user_msg: str, bot_msg: str):
     )
 
 # =========================================================
-# ROUTES
+# Routes
 # =========================================================
+@app.get("/")
+def root():
+    return {
+        "status": "ok",
+        "message": "Mindora FastAPI chatbot is running",
+        "docs": "/docs"
+    }
+
+@app.get("/chat/init")
+def chat_init():
+    return {"reply": KB["welcome"]}
+
 @app.post("/chat")
 def chat(req: ChatRequest):
     session_id = req.session_id or "anonymous"
 
     intent = detect_intent(req.message)
 
-    # ✅ STEP 1: KB FIRST
-    if intent != "fallback":
-        if intent == "greeting":
-            reply = KB["welcome"]
-        elif intent == "thanks":
-            reply = "You're welcome 🙂"
-        elif intent == "stress":
-            reply = "You can try a short breathing exercise or journaling."
-        else:
-            reply = KB.get(intent, KB["fallback"])
+    # ✅ STEP 1: KB FIRST (all original intents preserved)
+    if intent == "greeting":
+        reply = KB["welcome"]
+    elif intent == "about":
+        reply = KB["what_is_mindora"]
+    elif intent == "how_to_use":
+        reply = KB["how_to_use"]
+    elif intent == "features":
+        reply = KB["features"]
+    elif intent == "stress":
+        reply = KB["stress_help"]
+    elif intent == "medical":
+        reply = KB["medical_disclaimer"]
+    elif intent == "safety":
+        reply = KB["safety"]
+    elif intent == "thanks":
+        reply = KB["thanks"]
+    elif intent == "start":
+        reply = KB["start"]
+    elif intent == "privacy":
+        reply = KB["privacy"]
+    elif intent == "journal":
+        reply = KB["journal"]
+    elif intent == "exercise_info":
+        reply = KB["exercise_info"]
+    elif intent == "frequency":
+        reply = KB["frequency"]
+    elif intent == "emotional_support":
+        reply = KB["emotional_support"]
 
-    # 🔥 STEP 2: AI ONLY IF NOT FOUND
+    # 🔥 STEP 2: AI FALLBACK ONLY IF NO KB MATCH (added from v2)
     else:
         reply = ask_ai(req.message)
 
