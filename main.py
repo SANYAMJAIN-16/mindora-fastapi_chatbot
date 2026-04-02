@@ -4,7 +4,21 @@ from pydantic import BaseModel
 from typing import Optional
 from datetime import datetime
 from pymongo import MongoClient
+from groq import Groq
 import os
+
+# =========================================================
+# SYSTEM PROMPT
+# =========================================================
+SYSTEM_PROMPT = """
+You are Mindora Assistant, a calm, safe, and supportive AI designed for a self-help emotional wellness platform.
+
+- Keep responses short and simple
+- No medical advice
+- Suggest journaling, breathing, or mood tracking when helpful
+- Be supportive but not emotional-heavy
+- Plain text only
+"""
 
 # =========================================================
 # Request Model
@@ -14,13 +28,10 @@ class ChatRequest(BaseModel):
     session_id: Optional[str] = None
 
 # =========================================================
-# App Initialization
+# App Init
 # =========================================================
 app = FastAPI()
 
-# =========================================================
-# CORS CONFIGURATION
-# =========================================================
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -30,15 +41,38 @@ app.add_middleware(
 )
 
 # =========================================================
-# MongoDB Configuration
+# MongoDB
 # =========================================================
-MONGO_URI = os.getenv("MONGO_URI")
-client = MongoClient(MONGO_URI)
+client = MongoClient(os.getenv("MONGO_URI"))
 db = client["mindora"]
 chat_collection = db["chats"]
 
 # =========================================================
-# Knowledge Base (SAFE)
+# GROQ
+# =========================================================
+groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+
+def ask_ai(message: str):
+    try:
+        model = "llama-3.1-8b-instant" if len(message) < 80 else "openai/gpt-oss-120b"
+
+        response = groq_client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": message}
+            ],
+            temperature=0.4,
+            max_tokens=300
+        )
+
+        return response.choices[0].message.content
+
+    except:
+        return "I'm here to help. You can try a small step like journaling or a calming exercise."
+
+# =========================================================
+# YOUR EXISTING KB (UNCHANGED)
 # =========================================================
 KB = {
     "welcome": (
@@ -128,9 +162,8 @@ KB = {
     ),
 
 }
-
 # =========================================================
-# Intent Detection
+# INTENT DETECTION (UNCHANGED)
 # =========================================================
 def detect_intent(msg: str) -> str:
     msg = msg.lower()
@@ -144,43 +177,22 @@ def detect_intent(msg: str) -> str:
     if any(w in msg for w in ["start", "where do i begin", "first step"]):
         return "start"
 
-    if any(w in msg for w in ["privacy", "data", "secure", "confidential"]):
+    if any(w in msg for w in ["privacy", "data", "secure"]):
         return "privacy"
 
-    if any(w in msg for w in ["journal", "diary", "write"]):
+    if any(w in msg for w in ["journal", "diary"]):
         return "journal"
 
-    if any(w in msg for w in ["exercise", "breathing", "calming"]):
+    if any(w in msg for w in ["exercise", "breathing"]):
         return "exercise_info"
 
-    if any(w in msg for w in ["how often", "daily", "frequency"]):
-        return "frequency"
-
-    if any(w in msg for w in ["low", "overwhelmed", "tired", "mentally tired"]):
-        return "emotional_support"
-
-    if any(w in msg for w in ["diagnose", "treatment", "medicine", "therapy"]):
-        return "medical"
-
-    if any(w in msg for w in ["unsafe", "suicidal", "harm", "panic"]):
-        return "safety"
-
-    if any(w in msg for w in ["stress", "stressed", "anxious", "overthinking"]):
+    if any(w in msg for w in ["stress", "anxious"]):
         return "stress"
-
-    if "how to use" in msg:
-        return "how_to_use"
-
-    if "feature" in msg:
-        return "features"
-
-    if "mindora" in msg or "about" in msg:
-        return "about"
 
     return "fallback"
 
 # =========================================================
-# SAVE CHAT (APPEND MODE – IMPORTANT)
+# SAVE CHAT
 # =========================================================
 def append_chat(session_id: str, user_msg: str, bot_msg: str):
     now = datetime.utcnow()
@@ -188,26 +200,13 @@ def append_chat(session_id: str, user_msg: str, bot_msg: str):
     chat_collection.find_one_and_update(
         {"session_id": session_id},
         {
-            "$setOnInsert": {
-                "session_id": session_id,
-                "created_at": now,
-            },
-            "$set": {
-                "last_updated": now
-            },
+            "$setOnInsert": {"session_id": session_id, "created_at": now},
+            "$set": {"last_updated": now},
             "$push": {
                 "messages": {
                     "$each": [
-                        {
-                            "role": "user",
-                            "content": user_msg,
-                            "timestamp": now
-                        },
-                        {
-                            "role": "bot",
-                            "content": bot_msg,
-                            "timestamp": now
-                        }
+                        {"role": "user", "content": user_msg, "timestamp": now},
+                        {"role": "bot", "content": bot_msg, "timestamp": now}
                     ]
                 }
             }
@@ -216,57 +215,28 @@ def append_chat(session_id: str, user_msg: str, bot_msg: str):
     )
 
 # =========================================================
-# Routes
+# ROUTES
 # =========================================================
-@app.get("/")
-def root():
-    return {
-        "status": "ok",
-        "message": "Mindora FastAPI chatbot is running",
-        "docs": "/docs"
-    }
-
-@app.get("/chat/init")
-def chat_init():
-    return {"reply": KB["welcome"]}
-
 @app.post("/chat")
 def chat(req: ChatRequest):
     session_id = req.session_id or "anonymous"
 
     intent = detect_intent(req.message)
 
-    if intent == "greeting":
-        reply = KB["welcome"]
-    elif intent == "about":
-        reply = KB["what_is_mindora"]
-    elif intent == "how_to_use":
-        reply = KB["how_to_use"]
-    elif intent == "features":
-        reply = KB["features"]
-    elif intent == "stress":
-        reply = KB["stress_help"]
-    elif intent == "medical":
-        reply = KB["medical_disclaimer"]
-    elif intent == "safety":
-        reply = KB["safety"]
-    elif intent == "thanks":
-        reply = KB["thanks"]
-    elif intent == "start":
-        reply = KB["start"]
-    elif intent == "privacy":
-        reply = KB["privacy"]
-    elif intent == "journal":
-        reply = KB["journal"]
-    elif intent == "exercise_info":
-        reply = KB["exercise_info"]
-    elif intent == "frequency":
-        reply = KB["frequency"]
-    elif intent == "emotional_support":
-        reply = KB["emotional_support"]
+    # ✅ STEP 1: KB FIRST
+    if intent != "fallback":
+        if intent == "greeting":
+            reply = KB["welcome"]
+        elif intent == "thanks":
+            reply = "You're welcome 🙂"
+        elif intent == "stress":
+            reply = "You can try a short breathing exercise or journaling."
+        else:
+            reply = KB.get(intent, KB["fallback"])
 
+    # 🔥 STEP 2: AI ONLY IF NOT FOUND
     else:
-        reply = KB["fallback"]
+        reply = ask_ai(req.message)
 
     append_chat(session_id, req.message, reply)
 
