@@ -103,7 +103,7 @@ groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 def ask_ai(message: str):
     try:
-        model = "llama-3.1-8b-instant" if len(message) < 80 else "llama-3.3-70b-versatile"
+        model = "llama-3.1-8b-instant" if len(message) < 80 else "openai/gpt-oss-120b"
 
         response = groq_client.chat.completions.create(
             model=model,
@@ -126,10 +126,10 @@ def ask_ai(message: str):
 SAFETY_KB = {
     "safety": (
         "If you are feeling unsafe or overwhelmed, please visit the Help & Safety section.\n\n"
-        "Siya is not designed for emergencies. Please reach out to a trusted person or helpline."
+        "Mindora is not designed for emergencies. Please reach out to a trusted person or helpline."
     ),
     "medical": (
-        "Siya does not provide medical advice, diagnosis, or therapy.\n\n"
+        "Mindora does not provide medical advice, diagnosis, or therapy.\n\n"
         "Please consult a qualified healthcare professional for medical concerns."
     ),
 }
