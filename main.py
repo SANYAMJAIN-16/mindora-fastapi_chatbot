@@ -103,7 +103,7 @@ groq_client = Groq(api_key=os.getenv("GROQ_API_KEY"))
 
 def ask_ai(message: str):
     try:
-        model = "llama-3.1-8b-instant" if len(message) < 80 else "openai/gpt-oss-120b"
+        model = "llama-3.1-8b-instant" if len(message) < 80 else "llama-3.3-70b-versatile"
 
         response = groq_client.chat.completions.create(
             model=model,
