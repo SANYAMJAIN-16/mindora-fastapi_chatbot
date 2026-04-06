@@ -202,6 +202,16 @@ def root():
         "message": "Siya Assistant running 🚀",
         "docs": "/docs"
     }
+@app.get("/chat/init")
+def chat_init():
+    return {
+        "reply": (
+            "Hi, I'm the Siya Assistant 🙂\n\n"
+            "I can help you understand how to use Mindora, guide you through features, "
+            "and suggest simple self-help options.\n\n"
+            "⚠️ Mindora provides self-help support only and is not for medical or emergency use."
+        )
+    }
 
 @app.post("/chat")
 def chat(req: ChatRequest):
