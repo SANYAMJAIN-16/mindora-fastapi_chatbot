@@ -102,7 +102,7 @@ def ask_ai(message: str):
     try:
         # 🔹 PRIMARY → Gemini
         model = genai.GenerativeModel(
-            model_name="gemini-2.5-flash",
+            model_name="gemini-2.5-flash-lite",
             system_instruction=SYSTEM_PROMPT
         )
         response = model.generate_content(message)
