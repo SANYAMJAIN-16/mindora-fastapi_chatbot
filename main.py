@@ -90,8 +90,18 @@ genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 # =========================================================
 def ask_ai(message: str):
     try:
-        # 🔹 FAST → Groq (short messages)
-        if len(message) < 60:
+        # 🔹 PRIMARY → Gemini
+        model = genai.GenerativeModel(
+            model_name="gemini-2.0-flash",
+            system_instruction=SYSTEM_PROMPT
+        )
+        response = model.generate_content(message)
+        return response.text[:500]
+
+    except Exception as gemini_error:
+        print(f"Gemini Error | len: {len(message)} | error: {gemini_error}")
+        try:
+            # 🔹 FALLBACK → Groq
             response = groq_client.chat.completions.create(
                 model="llama-3.1-8b-instant",
                 messages=[
@@ -103,18 +113,9 @@ def ask_ai(message: str):
             )
             return response.choices[0].message.content
 
-        # 🔹 SMART → Gemini (longer messages)
-        else:
-            model = genai.GenerativeModel(
-                model_name="gemini-1.5-flash",
-                system_instruction=SYSTEM_PROMPT   # ← proper system role, not string concat
-            )
-            response = model.generate_content(message)
-            return response.text[:500]
-
-    except Exception as e:
-        print("AI Error:", e)
-        return "I'm here to support you. You could try a quick mood check-in on Mindora if you'd like."
+        except Exception as groq_error:
+            print(f"Groq Error | error: {groq_error}")
+            return "I'm here to support you. You could try a quick mood check-in on Mindora if you'd like."
 
 # =========================================================
 # SAFETY
